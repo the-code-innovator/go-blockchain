@@ -104,7 +104,8 @@ func (inter *Interface) Help() {
 
 // CreateWallet to create a wallet in the addressbook
 func (inter *Interface) CreateWallet() {
-	wallets, _ := wallet.CreateWallets()
+	wallets, err := wallet.CreateWallets()
+	blockchain.PanicHandle(err)
 	address := wallets.AddWallet()
 	wallets.SaveFile()
 	fmt.Printf("NEW ADDRESS: %s\n", address)
@@ -112,7 +113,8 @@ func (inter *Interface) CreateWallet() {
 
 // ListAddresses to list all addresses in the addressbook
 func (inter *Interface) ListAddresses() {
-	wallets, _ := wallet.CreateWallets()
+	wallets, err := wallet.CreateWallets()
+	blockchain.PanicHandle(err)
 	addresses := wallets.GetAllAddresses()
 	for _, address := range addresses {
 		fmt.Println(address)

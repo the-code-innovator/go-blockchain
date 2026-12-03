@@ -6,8 +6,9 @@ import (
 	"crypto/elliptic"
 	"crypto/rand"
 	"crypto/sha256"
-
-	"golang.org/x/crypto/ripemd160"
+	"crypto/x509"
+	"encoding/gob"
+	"fmt"
 )
 
 // constants for version handling the blockchain
@@ -22,6 +23,44 @@ type Wallet struct {
 	PublicKey  []byte
 }
 
+func (w Wallet) GobEncode() ([]byte, error) {
+	privateKey, err := x509.MarshalECPrivateKey(&w.PrivateKey)
+	if err != nil {
+		return nil, fmt.Errorf("marshal wallet private key: %w", err)
+	}
+
+	var data bytes.Buffer
+	encoded := struct {
+		PrivateKey []byte
+		PublicKey  []byte
+	}{
+		PrivateKey: privateKey,
+		PublicKey:  w.PublicKey,
+	}
+	if err := gob.NewEncoder(&data).Encode(encoded); err != nil {
+		return nil, fmt.Errorf("encode wallet: %w", err)
+	}
+	return data.Bytes(), nil
+}
+
+func (w *Wallet) GobDecode(data []byte) error {
+	var encoded struct {
+		PrivateKey []byte
+		PublicKey  []byte
+	}
+	if err := gob.NewDecoder(bytes.NewReader(data)).Decode(&encoded); err != nil {
+		return fmt.Errorf("decode wallet: %w", err)
+	}
+
+	privateKey, err := x509.ParseECPrivateKey(encoded.PrivateKey)
+	if err != nil {
+		return fmt.Errorf("parse wallet private key: %w", err)
+	}
+	w.PrivateKey = *privateKey
+	w.PublicKey = encoded.PublicKey
+	return nil
+}
+
 // NewKeyPair to create a new KeyPair
 func NewKeyPair() (ecdsa.PrivateKey, []byte) {
 	curve := elliptic.P256()
@@ -34,11 +73,11 @@ func NewKeyPair() (ecdsa.PrivateKey, []byte) {
 // PublicKeyHash to create the public hash
 func PublicKeyHash(publicKey []byte) []byte {
 	publicKeyHash := sha256.Sum256(publicKey)
-	ripemd160Hasher := ripemd160.New()
-	_, err := ripemd160Hasher.Write(publicKeyHash[:])
+	shaHasher := sha256.New()
+	_, err := shaHasher.Write(publicKeyHash[:])
 	PanicHandle(err)
-	publicRipeMD160Hash := ripemd160Hasher.Sum(nil)
-	return publicRipeMD160Hash
+	publicSha256Hash := shaHasher.Sum(nil)
+	return publicSha256Hash
 }
 
 // GenerateCheckSum to generate the checksum
@@ -72,5 +111,5 @@ func ValidateAddress(address string) bool {
 	actualVersion := publicKeyHash[0]
 	publicKeyHash = publicKeyHash[1 : len(publicKeyHash)-checkSumLength]
 	targetChecksum := GenerateCheckSum(append([]byte{actualVersion}, publicKeyHash...))
-	return bytes.Compare(actualChecksum, targetChecksum) == 0
+	return bytes.Equal(actualChecksum, targetChecksum)
 }
