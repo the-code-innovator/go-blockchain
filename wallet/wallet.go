@@ -9,8 +9,6 @@ import (
 	"crypto/x509"
 	"encoding/gob"
 	"fmt"
-
-	"golang.org/x/crypto/ripemd160"
 )
 
 // constants for version handling the blockchain
@@ -75,11 +73,11 @@ func NewKeyPair() (ecdsa.PrivateKey, []byte) {
 // PublicKeyHash to create the public hash
 func PublicKeyHash(publicKey []byte) []byte {
 	publicKeyHash := sha256.Sum256(publicKey)
-	ripemd160Hasher := ripemd160.New()
-	_, err := ripemd160Hasher.Write(publicKeyHash[:])
+	shaHasher := sha256.New()
+	_, err := shaHasher.Write(publicKeyHash[:])
 	PanicHandle(err)
-	publicRipeMD160Hash := ripemd160Hasher.Sum(nil)
-	return publicRipeMD160Hash
+	publicSha256Hash := shaHasher.Sum(nil)
+	return publicSha256Hash
 }
 
 // GenerateCheckSum to generate the checksum
@@ -113,5 +111,5 @@ func ValidateAddress(address string) bool {
 	actualVersion := publicKeyHash[0]
 	publicKeyHash = publicKeyHash[1 : len(publicKeyHash)-checkSumLength]
 	targetChecksum := GenerateCheckSum(append([]byte{actualVersion}, publicKeyHash...))
-	return bytes.Compare(actualChecksum, targetChecksum) == 0
+	return bytes.Equal(actualChecksum, targetChecksum)
 }
