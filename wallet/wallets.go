@@ -2,10 +2,8 @@ package wallet
 
 import (
 	"bytes"
-	"crypto/elliptic"
 	"encoding/gob"
 	"fmt"
-	"io/ioutil"
 	"os"
 )
 
@@ -48,16 +46,19 @@ func (wallets *Wallets) GetAllAddresses() []string {
 
 // LoadFile to load a file into the application
 func (wallets *Wallets) LoadFile() error {
-	if _, err := os.Stat(walletFile); os.IsNotExist(err) {
+	var walletsLocal Wallets
+	fileContent, err := os.ReadFile(walletFile)
+	if os.IsNotExist(err) {
+		return nil
+	}
+	if err != nil {
 		return err
 	}
-	var walletsLocal Wallets
-	fileContent, err := ioutil.ReadFile(walletFile)
-	ReturnHandle(err)
-	gob.Register(elliptic.P256())
 	decoder := gob.NewDecoder(bytes.NewReader(fileContent))
 	err = decoder.Decode(&walletsLocal)
-	ReturnHandle(err)
+	if err != nil {
+		return err
+	}
 	wallets.Wallets = walletsLocal.Wallets
 	return nil
 }
@@ -65,10 +66,9 @@ func (wallets *Wallets) LoadFile() error {
 // SaveFile to save the file after edit
 func (wallets *Wallets) SaveFile() {
 	var content bytes.Buffer
-	gob.Register(elliptic.P256())
 	encoder := gob.NewEncoder(&content)
 	err := encoder.Encode(wallets)
 	PanicHandle(err)
-	err = ioutil.WriteFile(walletFile, content.Bytes(), 0644)
+	err = os.WriteFile(walletFile, content.Bytes(), 0644)
 	PanicHandle(err)
 }

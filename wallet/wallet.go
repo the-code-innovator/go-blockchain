@@ -6,6 +6,9 @@ import (
 	"crypto/elliptic"
 	"crypto/rand"
 	"crypto/sha256"
+	"crypto/x509"
+	"encoding/gob"
+	"fmt"
 
 	"golang.org/x/crypto/ripemd160"
 )
@@ -20,6 +23,44 @@ const (
 type Wallet struct {
 	PrivateKey ecdsa.PrivateKey
 	PublicKey  []byte
+}
+
+func (w Wallet) GobEncode() ([]byte, error) {
+	privateKey, err := x509.MarshalECPrivateKey(&w.PrivateKey)
+	if err != nil {
+		return nil, fmt.Errorf("marshal wallet private key: %w", err)
+	}
+
+	var data bytes.Buffer
+	encoded := struct {
+		PrivateKey []byte
+		PublicKey  []byte
+	}{
+		PrivateKey: privateKey,
+		PublicKey:  w.PublicKey,
+	}
+	if err := gob.NewEncoder(&data).Encode(encoded); err != nil {
+		return nil, fmt.Errorf("encode wallet: %w", err)
+	}
+	return data.Bytes(), nil
+}
+
+func (w *Wallet) GobDecode(data []byte) error {
+	var encoded struct {
+		PrivateKey []byte
+		PublicKey  []byte
+	}
+	if err := gob.NewDecoder(bytes.NewReader(data)).Decode(&encoded); err != nil {
+		return fmt.Errorf("decode wallet: %w", err)
+	}
+
+	privateKey, err := x509.ParseECPrivateKey(encoded.PrivateKey)
+	if err != nil {
+		return fmt.Errorf("parse wallet private key: %w", err)
+	}
+	w.PrivateKey = *privateKey
+	w.PublicKey = encoded.PublicKey
+	return nil
 }
 
 // NewKeyPair to create a new KeyPair
